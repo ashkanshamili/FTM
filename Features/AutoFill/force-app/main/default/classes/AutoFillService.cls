@@ -235,29 +235,35 @@ public without sharing class AutoFillService {
             processingIdentifier
         );
 
-        Id duplicateRecordId = findExistingRecordByBusinessKey(
-            recordToInsert,
-            objectApiName,
-            objectFields
-        );
+               Boolean allowBusinessDedup =
+            !'Manual Upload'.equalsIgnoreCase(defaultSource);
 
-        if (duplicateRecordId != null) {
-            cacheProcessedRecord(
-                'EXTRACTION',
-                processingIdentifier,
-                objectApiName,
-                duplicateRecordId
-            );
+            Id duplicateRecordId = allowBusinessDedup
+                ? findExistingRecordByBusinessKey(
+                    recordToInsert,
+                    objectApiName,
+                    objectFields
+                )
+                : null;
 
-            return buildProcessingResult(
-                duplicateRecordId,
-                false,
-                objectApiName,
-                apiResponse,
-                recordToInsert,
-                0,
-                defaultSource
-            );
+            if (duplicateRecordId != null) {
+                cacheProcessedRecord(
+                    'EXTRACTION',
+                    processingIdentifier,
+                    objectApiName,
+                    duplicateRecordId
+                );
+
+                return buildProcessingResult(
+                    duplicateRecordId,
+                    false,
+                    objectApiName,
+                    apiResponse,
+                    recordToInsert,
+                    0,
+                    defaultSource
+                );
+
         }
 
         Resolution insertResolution;
