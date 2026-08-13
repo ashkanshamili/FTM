@@ -31,6 +31,15 @@
                                     <p class="section-copy">
                                         Add email or document notes, at least one attachment, or both.
                                     </p>
+                                    <div class="workflow-guide" aria-label="AutoFill workflow">
+                                        <span class="workflow-step"><strong>1</strong> Upload</span>
+                                        <span class="workflow-arrow" aria-hidden="true">→</span>
+                                        <span class="workflow-step"><strong>2</strong> AutoFill extracts data</span>
+                                        <span class="workflow-arrow" aria-hidden="true">→</span>
+                                        <span class="workflow-step"><strong>3</strong> Draft Load is created</span>
+                                        <span class="workflow-arrow" aria-hidden="true">→</span>
+                                        <span class="workflow-step"><strong>4</strong> Review, then Approve or Reject</span>
+                                    </div>
                                 </div>
                                 <template if:true={isSending}>
                                     <div class="processing-state" role="status">
@@ -70,10 +79,14 @@
                                         class="file-input"
                                         type="file"
                                         label="Attachments"
+                                        accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.webp,.bmp,.gif,.jfif"
                                         multiple
                                         disabled={isSending}
                                         onchange={handleFilesChange}>
                                     </lightning-input>
+                                    <p class="upload-help">
+                                        Supported: PDF, JPG/JPEG, PNG, TIFF, WEBP, BMP, GIF and JFIF. Maximum 4.5 MB per file.
+                                    </p>
 
                                     <template if:true={hasSelectedFiles}>
                                         <div class="selected-files">
@@ -93,12 +106,14 @@
 
                             <div class="footer-actions slds-m-top_large">
                                 <lightning-button
+                                    class="footer-action-button"
                                     label="Clear"
                                     onclick={clearForm}
                                     disabled={disableSendButton}>
                                 </lightning-button>
 
                                 <lightning-button
+                                    class="footer-action-button"
                                     label={sendButtonLabel}
                                     variant="brand"
                                     icon-name="utility:upload"
@@ -158,7 +173,13 @@
                             </div>
                         </div>
 
-                        <div class="button-row slds-m-top_medium">
+                        <template if:true={showAutoFillReview}>
+                            <div class="review-action-note slds-m-top_medium">
+                                <strong>Approve</strong> keeps the draft Load and its AutoFill files and marks it Approved.
+                                <strong>Reject</strong> moves the draft Load to the Recycle Bin and deletes files uploaded through AutoFill.
+                            </div>
+                        </template>
+                        <div class="button-row review-action-row slds-m-top_small">
                             <template if:true={hasViewableCreatedRecord}>
                                 <lightning-button
                                     label="Open Load"
@@ -177,6 +198,7 @@
 
                             <template if:true={showAutoFillReview}>
                                 <lightning-button
+                                    class="result-review-action"
                                     label="Approve Draft"
                                     variant="brand"
                                     onclick={approveLoad}
@@ -184,7 +206,8 @@
                                 </lightning-button>
 
                                 <lightning-button
-                                    label="Reject Draft"
+                                    class="result-review-action"
+                                    label="Reject &amp; Delete"
                                     variant="destructive"
                                     onclick={rejectLoad}
                                     disabled={rejectButtonDisabled}>
@@ -201,6 +224,9 @@
                         <div>
                             <p class="eyebrow">Extract result</p>
                             <h2>Extracted fields</h2>
+                            <p class="confidence-help">
+                                Confidence shows how certain AutoFill is about the extracted value or document classification. Higher percentages mean higher confidence.
+                            </p>
                         </div>
                                    <!-- <template if:true={hasUploadRawJson}>
                                 <lightning-button
@@ -233,7 +259,12 @@
                                     <tr>
                                         <th scope="col">Field</th>
                                         <th scope="col">Value</th>
-                                        <th scope="col">Confidence</th>
+                                        <th scope="col">
+                                        <span class="table-heading-with-help">
+                                            Confidence
+                                            <lightning-helptext content="How certain AutoFill is about the detected document type or value. Higher percentages mean higher confidence."></lightning-helptext>
+                                        </span>
+                                    </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -267,7 +298,7 @@
                         <p class="eyebrow">AutoFill review queue</p>
                         <h2>Draft items</h2>
                         <p class="muted slds-m-top_x-small">
-                            AutoFill-created loads waiting for review. Approve keeps the Load and its attached files. Reject moves the draft Load to the recycle bin and deletes the files uploaded through AutoFill.
+                            AutoFill-created Loads waiting for review.
                         </p>
                     </div>
 
@@ -296,21 +327,25 @@
                             onkeydown={handleDraftLoadsSearchKeydown}>
                         </lightning-input>
 
-                        <lightning-button
-                            label="Search"
-                            variant="brand"
-                            icon-name="utility:search"
-                            disabled={isLoadingDraftLoads}
-                            onclick={searchDraftLoads}>
-                        </lightning-button>
+                        <div class="draft-search-actions">
+                            <lightning-button
+                                class="draft-search-button"
+                                label="Search"
+                                variant="brand"
+                                icon-name="utility:search"
+                                disabled={isLoadingDraftLoads}
+                                onclick={searchDraftLoads}>
+                            </lightning-button>
 
-                        <lightning-button
-                            label="Clear"
-                            variant="neutral"
-                            icon-name="utility:close"
-                            disabled={disableDraftLoadsClear}
-                            onclick={clearDraftLoadsSearch}>
-                        </lightning-button>
+                            <lightning-button
+                                class="draft-search-button"
+                                label="Clear"
+                                variant="neutral"
+                                icon-name="utility:close"
+                                disabled={disableDraftLoadsClear}
+                                onclick={clearDraftLoadsSearch}>
+                            </lightning-button>
+                        </div>
                     </div>
 
                     <!-- <div class="draft-toolbar-note">
@@ -345,7 +380,12 @@
                                     <th scope="col">Route</th>
                                     <th scope="col">Source</th>
                                     <th scope="col">Document Type</th>
-                                    <th scope="col">Confidence</th>
+                                    <th scope="col">
+                                        <span class="table-heading-with-help">
+                                            Confidence
+                                            <lightning-helptext content="How certain AutoFill is about the detected document type or value. Higher percentages mean higher confidence."></lightning-helptext>
+                                        </span>
+                                    </th>
                                     <th scope="col">Saved to Load</th>
                                     <!-- <th scope="col">Not Added</th> -->
                                     <th scope="col">Created</th>
@@ -404,49 +444,65 @@
                                         </td>
                                         <td data-label="Actions">
                                             <div class="draft-row-actions">
-                                                <lightning-button
-                                                    label="Open"
-                                                    icon-name="utility:new_window"
-                                                    variant="neutral"
-                                                    data-id={load.id}
-                                                    onclick={viewDraftLoad}>
-                                                </lightning-button>
+                                                <div class="action-tooltip-wrapper">
+                                                    <lightning-button
+                                                        class="draft-review-action"
+                                                        label="Approve"
+                                                        icon-name="utility:success"
+                                                        variant="brand"
+                                                        data-id={load.id}
+                                                        disabled={disableDraftActions}
+                                                        title="Approve keeps the draft Load and its AutoFill files, then marks it Approved."
+                                                        onclick={openApproveDraftModal}>
+                                                    </lightning-button>
+                                                    <div class="action-tooltip" role="tooltip">
+                                                        Keeps the draft Load and its AutoFill files, then marks it Approved.
+                                                    </div>
+                                                </div>
 
-                                                <lightning-button
-                                                    label="Fields"
-                                                    icon-name="utility:table"
-                                                    variant="neutral"
-                                                    data-id={load.id}
-                                                    disabled={load.noDetectedFields}
-                                                    onclick={openDetectedFieldsModal}>
-                                                </lightning-button>
+                                                <div class="action-tooltip-wrapper">
+                                                    <lightning-button
+                                                        class="draft-review-action"
+                                                        label="Reject"
+                                                        icon-name="utility:delete"
+                                                        variant="destructive"
+                                                        data-id={load.id}
+                                                        disabled={disableDraftActions}
+                                                        title="Reject moves the draft Load to the Recycle Bin and deletes files uploaded through AutoFill."
+                                                        onclick={openRejectDraftModal}>
+                                                    </lightning-button>
+                                                    <div class="action-tooltip" role="tooltip">
+                                                        Moves the draft Load to the Recycle Bin and deletes files uploaded through AutoFill.
+                                                    </div>
+                                                </div>
 
-                                                <lightning-button
-                                                    label="JSON"
-                                                    icon-name="utility:code_playground"
-                                                    variant="neutral"
+                                                <lightning-button-menu
+                                                    class="developer-menu"
+                                                    alternative-text="More actions"
+                                                    title="More actions"
+                                                    icon-name="utility:threedots_vertical"
+                                                    icon-size="small"
+                                                    menu-alignment="right"
                                                     data-id={load.id}
-                                                    disabled={load.noRawJson}
-                                                    onclick={openDraftRawJsonModal}>
-                                                </lightning-button>
-
-                                                <lightning-button
-                                                    label="Approve"
-                                                    icon-name="utility:success"
-                                                    variant="brand"
-                                                    data-id={load.id}
-                                                    disabled={disableDraftActions}
-                                                    onclick={openApproveDraftModal}>
-                                                </lightning-button>
-
-                                                <lightning-button
-                                                    label="Reject"
-                                                    icon-name="utility:delete"
-                                                    variant="destructive"
-                                                    data-id={load.id}
-                                                    disabled={disableDraftActions}
-                                                    onclick={openRejectDraftModal}>
-                                                </lightning-button>
+                                                    onselect={handleDraftDeveloperMenuSelect}>
+                                                    <lightning-menu-item
+                                                        value="open-load"
+                                                        label="Open Load"
+                                                        icon-name="utility:new_window">
+                                                    </lightning-menu-item>
+                                                    <lightning-menu-item
+                                                        value="fields"
+                                                        label="Fields"
+                                                        icon-name="utility:table"
+                                                        disabled={load.noDetectedFields}>
+                                                    </lightning-menu-item>
+                                                    <lightning-menu-item
+                                                        value="raw-json"
+                                                        label="Raw JSON"
+                                                        icon-name="utility:code_playground"
+                                                        disabled={load.noRawJson}>
+                                                    </lightning-menu-item>
+                                                </lightning-button-menu>
                                             </div>
                                         </td>
                                     </tr>
@@ -592,7 +648,7 @@
                         <h2 id="approve-draft-heading" class="slds-text-heading_medium">Approve AutoFill draft?</h2>
                     </header>
                     <div class="slds-modal__content slds-p-around_medium">
-                        <p>This will mark the draft load as Approved.</p>
+                        <p>Approve keeps this draft Load and its AutoFill files, then marks the Load as Approved.</p>
                         <template if:true={selectedReviewLoad}>
                             <p class="slds-m-top_small"><strong>Load:</strong> {selectedReviewLoad.loadName}</p>
                             <p><strong>Source:</strong> {selectedReviewLoad.sourceLabel}</p>
@@ -622,7 +678,7 @@
                         <h2 id="reject-draft-heading" class="slds-text-heading_medium">Reject AutoFill draft?</h2>
                     </header>
                     <div class="slds-modal__content slds-p-around_medium">
-                        <p>This will delete the draft Load and the files uploaded through AutoFill. This action cannot be undone from this screen.</p>
+                        <p><strong>Reject deletes AutoFill content:</strong> the draft Load is moved to the Recycle Bin and files uploaded through AutoFill are deleted. This action cannot be undone from this screen.</p>
                         <lightning-textarea
                             class="slds-m-top_medium"
                             label="Reject reason"
@@ -633,7 +689,7 @@
                     </div>
                     <footer class="slds-modal__footer">
                         <lightning-button label="Cancel" onclick={closeRejectDraftModal}></lightning-button>
-                        <lightning-button class="slds-m-left_small" label="Reject" variant="destructive" disabled={disableDraftActions} onclick={confirmRejectDraftLoad}></lightning-button>
+                        <lightning-button class="slds-m-left_small" label="Reject &amp; Delete" variant="destructive" disabled={disableDraftActions} onclick={confirmRejectDraftLoad}></lightning-button>
                     </footer>
                 </div>
             </section>
@@ -804,13 +860,34 @@
                                         <p class="eyebrow">Source document</p>
                                         <h3 class="detected-preview-title">{selectedDetectedFilePreviewHeading}</h3>
                                     </div>
-                                    <template if:true={hasSelectedDetectedFile}>
-                                        <lightning-button
-                                            label="Open full preview"
-                                            icon-name="utility:new_window"
-                                            onclick={openDetectedFileInSalesforce}>
-                                        </lightning-button>
-                                    </template>
+                                    <div class="detected-preview-header-actions">
+                                        <template if:true={selectedDetectedFileIsPdf}>
+                                            <div class="pdf-page-controls" aria-label="PDF page navigation">
+                                                <lightning-button-icon
+                                                    icon-name="utility:chevronleft"
+                                                    alternative-text="Previous PDF page"
+                                                    title="Previous page"
+                                                    disabled={disableDetectedPdfPrevious}
+                                                    onclick={previousDetectedPdfPage}>
+                                                </lightning-button-icon>
+                                                <span class="pdf-page-label">{selectedDetectedPdfPageLabel}</span>
+                                                <lightning-button-icon
+                                                    icon-name="utility:chevronright"
+                                                    alternative-text="Next PDF page"
+                                                    title="Next page"
+                                                    disabled={disableDetectedPdfNext}
+                                                    onclick={nextDetectedPdfPage}>
+                                                </lightning-button-icon>
+                                            </div>
+                                        </template>
+                                        <template if:true={hasSelectedDetectedFile}>
+                                            <lightning-button
+                                                label="Open full preview"
+                                                icon-name="utility:new_window"
+                                                onclick={openDetectedFileInSalesforce}>
+                                            </lightning-button>
+                                        </template>
+                                    </div>
                                 </div>
 
                                 <template if:true={hasDetectedFieldsFiles}>
