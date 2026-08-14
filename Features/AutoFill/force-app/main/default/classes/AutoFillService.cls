@@ -42,6 +42,24 @@ public without sharing class AutoFillService {
         public Map<String, String> fieldMappings = new Map<String, String>();
     }
 
+    /**
+     * Internal candidate used when a V2 collection has rows but the API did
+     * not provide Metadata.salesforceChildren. The candidate is resolved from
+     * the actual Salesforce child relationships of the parent object.
+     */
+    private class V2ChildCandidate {
+        public V2ChildDefinition definition;
+        public Integer score;
+
+        public V2ChildCandidate(
+            V2ChildDefinition definition,
+            Integer score
+        ) {
+            this.definition = definition;
+            this.score = score;
+        }
+    }
+
     public static Id createFromExtractionPayload(
         Map<String, Object> apiResponse
     ) {
@@ -2015,9 +2033,11 @@ public without sharing class AutoFillService {
     }
 
     /**
-     * Creates direct child records for any parent object, but only when the API
-     * explicitly defines the child collection in metadata. Collection names,
-     * object labels, plural names, Legs, and Line Items are never guessed.
+     * Creates direct child records for any parent object. Explicit API metadata
+     * remains the first choice. When Metadata.salesforceChildren is absent, a
+     * non-empty collection is resolved against the parent's real Salesforce
+     * child relationships using relationship name, object API name, labels,
+     * and plural labels. Ambiguous matches are never selected.
      */
     @TestVisible
     private static Integer createV2ChildRecords(
@@ -2052,11 +2072,21 @@ public without sharing class AutoFillService {
                     collectionName
                 );
 
+            // API metadata is preferred, but it is no longer required. If the
+            // collection contains data and no explicit child definition was
+            // returned, discover the child object from Salesforce Schema.
+            if (childDefinition == null) {
+                childDefinition = discoverV2ChildDefinitionFromSchema(
+                    parentObjectApiName,
+                    collectionName
+                );
+            }
+
             if (childDefinition == null) {
                 System.debug(
                     LoggingLevel.WARN,
-                    'Skipping child collection because it has no explicit ' +
-                    'Salesforce child definition in API metadata: ' +
+                    'Skipping child collection because Salesforce Schema ' +
+                    'could not resolve one unique child relationship for: ' +
                     collectionName
                 );
                 continue;
@@ -2069,7 +2099,7 @@ public without sharing class AutoFillService {
             if (String.isBlank(childDefinition.objectApiName)) {
                 System.debug(
                     LoggingLevel.WARN,
-                    'Skipping child collection because the explicitly defined ' +
+                    'Skipping child collection because the resolved ' +
                     'Salesforce object does not exist: ' + collectionName
                 );
                 continue;
@@ -2317,8 +2347,9 @@ public without sharing class AutoFillService {
     }
 
     /**
-     * Returns only an explicit child definition from the API. It never creates
-     * a definition from the collection name and never guesses an SObject.
+     * Returns an explicit child definition from the API when one exists.
+     * Schema discovery is intentionally handled separately so explicit API
+     * mappings always take precedence.
      */
     @TestVisible
     private static V2ChildDefinition resolveV2ChildDefinition(
@@ -2502,6 +2533,330 @@ public without sharing class AutoFillService {
             parseFieldMappings(mappingsObject);
 
         return definition;
+    }
+
+    /**
+     * Resolves a non-empty collection to one of the parent's real Salesforce
+     * child relationships. The strongest unique match wins. This lets payloads
+     * such as "freight_tm_line_items" map to a child object such as
+     * FreightTM__Line_Item__c even when Metadata.salesforceChildren is null.
+     *
+     * Safety rules:
+     * - only actual child relationships of the requested parent are considered;
+     * - the child object and parent lookup must be createable;
+     * - ambiguous best matches return null instead of selecting arbitrarily.
+     */
+    @TestVisible
+    private static V2ChildDefinition discoverV2ChildDefinitionFromSchema(
+        String parentObjectApiName,
+        String collectionName
+    ) {
+        if (String.isBlank(parentObjectApiName) ||
+            String.isBlank(collectionName)) {
+            return null;
+        }
+
+        String resolvedParentObjectApiName =
+            resolveExistingSObjectApiName(parentObjectApiName);
+
+        if (String.isBlank(resolvedParentObjectApiName)) {
+            return null;
+        }
+
+        Schema.SObjectType parentObjectType =
+            Schema.getGlobalDescribe().get(resolvedParentObjectApiName);
+
+        if (parentObjectType == null) {
+            return null;
+        }
+
+        Schema.DescribeSObjectResult parentDescribe =
+            parentObjectType.getDescribe();
+        V2ChildCandidate bestCandidate;
+        Boolean bestCandidateIsAmbiguous = false;
+
+        for (Schema.ChildRelationship childRelationship :
+             parentDescribe.getChildRelationships()) {
+            if (childRelationship == null ||
+                childRelationship.getField() == null ||
+                childRelationship.getChildSObject() == null) {
+                continue;
+            }
+
+            Schema.DescribeFieldResult relationshipFieldDescribe =
+                childRelationship.getField().getDescribe();
+
+            if (!relationshipFieldDescribe.isCreateable() ||
+                !isReferenceToParent(
+                    relationshipFieldDescribe,
+                    resolvedParentObjectApiName
+                )) {
+                continue;
+            }
+
+            Schema.DescribeSObjectResult childDescribe =
+                childRelationship.getChildSObject().getDescribe();
+
+            if (!childDescribe.isCreateable()) {
+                continue;
+            }
+
+            Integer matchScore = scoreV2ChildRelationshipMatch(
+                collectionName,
+                childRelationship.getRelationshipName(),
+                childDescribe
+            );
+
+            if (matchScore <= 0) {
+                continue;
+            }
+
+            V2ChildDefinition candidateDefinition =
+                new V2ChildDefinition();
+            candidateDefinition.collectionName = collectionName;
+            candidateDefinition.objectApiName = childDescribe.getName();
+            candidateDefinition.parentLookupFieldApiName =
+                relationshipFieldDescribe.getName();
+
+            V2ChildCandidate candidate = new V2ChildCandidate(
+                candidateDefinition,
+                matchScore
+            );
+
+            if (bestCandidate == null ||
+                candidate.score > bestCandidate.score) {
+                bestCandidate = candidate;
+                bestCandidateIsAmbiguous = false;
+                continue;
+            }
+
+            if (candidate.score == bestCandidate.score &&
+                !sameV2ChildRelationship(
+                    candidate.definition,
+                    bestCandidate.definition
+                )) {
+                bestCandidateIsAmbiguous = true;
+            }
+        }
+
+        if (bestCandidate == null || bestCandidateIsAmbiguous) {
+            if (bestCandidateIsAmbiguous) {
+                System.debug(
+                    LoggingLevel.WARN,
+                    'AutoFill child discovery found multiple equally strong ' +
+                    'Salesforce relationships for collection: ' +
+                    collectionName
+                );
+            }
+
+            return null;
+        }
+
+        System.debug(
+            LoggingLevel.INFO,
+            'AutoFill child discovery mapped collection "' +
+            collectionName + '" to ' +
+            bestCandidate.definition.objectApiName + '.' +
+            bestCandidate.definition.parentLookupFieldApiName +
+            ' with score ' + String.valueOf(bestCandidate.score)
+        );
+
+        return bestCandidate.definition;
+    }
+
+    /**
+     * Scores how closely a collection name describes a Salesforce child
+     * relationship. Relationship names are the strongest signal, followed by
+     * object API name and object labels. A conservative suffix match handles
+     * names such as "freight_tm_line_items" versus "Load Line Items".
+     */
+    @TestVisible
+    private static Integer scoreV2ChildRelationshipMatch(
+        String collectionName,
+        String relationshipName,
+        Schema.DescribeSObjectResult childDescribe
+    ) {
+        if (String.isBlank(collectionName) || childDescribe == null) {
+            return 0;
+        }
+
+        String canonicalCollectionName = canonicalV2ChildName(collectionName);
+
+        if (String.isBlank(canonicalCollectionName)) {
+            return 0;
+        }
+
+        String normalizedCollectionName = normalize(collectionName);
+        String canonicalRelationshipName =
+            canonicalV2ChildName(relationshipName);
+        String canonicalObjectApiName =
+            canonicalV2ChildName(childDescribe.getName());
+        String canonicalObjectLabel =
+            canonicalV2ChildName(childDescribe.getLabel());
+        String canonicalObjectPluralLabel =
+            canonicalV2ChildName(childDescribe.getLabelPlural());
+
+        // Exact normalized relationship name is strongest.
+        if (!String.isBlank(relationshipName) &&
+            normalize(relationshipName) == normalizedCollectionName) {
+            return 120;
+        }
+
+        // Canonical relationship names handle namespace, __r, underscores,
+        // spaces, and singular/plural differences.
+        if (!String.isBlank(canonicalRelationshipName) &&
+            canonicalRelationshipName == canonicalCollectionName) {
+            return 110;
+        }
+
+        if (!String.isBlank(canonicalObjectApiName) &&
+            canonicalObjectApiName == canonicalCollectionName) {
+            return 100;
+        }
+
+        if (!String.isBlank(canonicalObjectPluralLabel) &&
+            canonicalObjectPluralLabel == canonicalCollectionName) {
+            return 95;
+        }
+
+        if (!String.isBlank(canonicalObjectLabel) &&
+            canonicalObjectLabel == canonicalCollectionName) {
+            return 90;
+        }
+
+        // Conservative unique fallback for descriptive relationship/object
+        // names such as "Load Line Items" when the collection is "line_items".
+        if (canonicalCollectionName.length() >= 4) {
+            if (isCanonicalChildSuffixMatch(
+                    canonicalRelationshipName,
+                    canonicalCollectionName
+                )) {
+                return 80;
+            }
+
+            if (isCanonicalChildSuffixMatch(
+                    canonicalObjectApiName,
+                    canonicalCollectionName
+                )) {
+                return 70;
+            }
+
+            if (isCanonicalChildSuffixMatch(
+                    canonicalObjectPluralLabel,
+                    canonicalCollectionName
+                ) ||
+                isCanonicalChildSuffixMatch(
+                    canonicalObjectLabel,
+                    canonicalCollectionName
+                )) {
+                return 65;
+            }
+        }
+
+        return 0;
+    }
+
+    @TestVisible
+    private static Boolean sameV2ChildRelationship(
+        V2ChildDefinition firstDefinition,
+        V2ChildDefinition secondDefinition
+    ) {
+        if (firstDefinition == null || secondDefinition == null) {
+            return false;
+        }
+
+        return namesMatch(
+                firstDefinition.objectApiName,
+                secondDefinition.objectApiName
+            ) &&
+            namesMatch(
+                firstDefinition.parentLookupFieldApiName,
+                secondDefinition.parentLookupFieldApiName
+            );
+    }
+
+    @TestVisible
+    private static Boolean isCanonicalChildSuffixMatch(
+        String candidateName,
+        String collectionName
+    ) {
+        if (String.isBlank(candidateName) ||
+            String.isBlank(collectionName)) {
+            return false;
+        }
+
+        return candidateName.endsWith(collectionName) ||
+            collectionName.endsWith(candidateName);
+    }
+
+    /**
+     * Produces a namespace/suffix/plural-insensitive child name for matching.
+     * Examples:
+     * - freight_tm_line_items        -> lineitem
+     * - FreightTM__Line_Item__c      -> lineitem
+     * - FreightTM__Line_Items__r     -> lineitem
+     * - Line Items                   -> lineitem
+     */
+    @TestVisible
+    private static String canonicalV2ChildName(String value) {
+        if (String.isBlank(value)) {
+            return '';
+        }
+
+        String workingValue = value.trim().toLowerCase();
+
+        if (workingValue.endsWith('__c') ||
+            workingValue.endsWith('__r')) {
+            workingValue = workingValue.substring(
+                0,
+                workingValue.length() - 3
+            );
+        }
+
+        // For namespaced API names, keep only the local object/relationship
+        // portion. Example: FreightTM__Line_Item -> Line_Item.
+        if (workingValue.contains('__')) {
+            List<String> apiNameParts = workingValue.split('__');
+
+            if (!apiNameParts.isEmpty()) {
+                workingValue = apiNameParts[apiNameParts.size() - 1];
+            }
+        }
+
+        String canonicalName =
+            workingValue.replaceAll('[^a-z0-9]', '');
+
+        // API collection keys currently use a freight_tm_ prefix. Strip it
+        // only for matching so the payload format itself remains untouched.
+        if (canonicalName.startsWith('freighttm') &&
+            canonicalName.length() > 9) {
+            canonicalName = canonicalName.substring(9);
+        }
+
+        // Basic English plural normalization. This is intentionally small and
+        // only affects schema-name comparison, never actual field values.
+        if (canonicalName.endsWith('ies') &&
+            canonicalName.length() > 3) {
+            canonicalName = canonicalName.substring(
+                0,
+                canonicalName.length() - 3
+            ) + 'y';
+        } else if (canonicalName.endsWith('ses') &&
+                   canonicalName.length() > 3) {
+            canonicalName = canonicalName.substring(
+                0,
+                canonicalName.length() - 2
+            );
+        } else if (canonicalName.endsWith('s') &&
+                   !canonicalName.endsWith('ss') &&
+                   canonicalName.length() > 3) {
+            canonicalName = canonicalName.substring(
+                0,
+                canonicalName.length() - 1
+            );
+        }
+
+        return canonicalName;
     }
 
     @TestVisible
