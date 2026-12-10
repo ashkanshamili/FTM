@@ -1,0 +1,506 @@
+<apex:page standardController="FreightTM__Truck__c"
+           extensions="QuickBooksExpenseController"
+           lightningStylesheets="true"
+           sidebar="false"
+           showHeader="true"
+           docType="html-5.0">
+
+    <style>
+
+        .pageWrap {
+            padding: 24px 40px;
+            font-family: Arial, sans-serif;
+            color: #16325c;
+        }
+
+        .pageTitle {
+            font-size: 20px;
+            font-weight: 700;
+            color: #16325c;
+            margin-bottom: 20px;
+        }
+
+        .summaryBox {
+            background: #efefef;
+            padding: 26px 22px;
+            border-radius: 2px;
+            margin-bottom: 24px;
+        }
+
+        .equipmentTitle {
+            font-size: 24px;
+            font-weight: 700;
+            color: #16325c;
+            margin-bottom: 28px;
+        }
+
+        .infoTable {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .infoTable td {
+            width: 25%;
+            vertical-align: top;
+            padding: 10px 20px 10px 0;
+            font-size: 14px;
+            color: #16325c;
+        }
+
+        .fieldLabel {
+            font-weight: 700;
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .sectionTitle {
+            font-size: 17px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            color: #16325c;
+        }
+
+        .dateSection {
+            border: 1px solid #dddbda;
+            padding: 22px;
+            margin-bottom: 24px;
+        }
+
+        .dateTable {
+            width: 100%;
+        }
+
+        .dateTable td {
+            width: 50%;
+            padding-right: 25px;
+            vertical-align: top;
+        }
+
+        .dateInput {
+            width: 220px;
+            padding: 8px;
+            border: 1px solid #c9c9c9;
+            border-radius: 4px;
+        }
+
+        .information {
+            margin-top: 18px;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #54698d;
+        }
+
+        .resultsBox {
+            border: 1px solid #dddbda;
+            padding: 22px;
+            margin-bottom: 24px;
+        }
+
+        .resultsTable {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .resultsTable td {
+            width: 20%;
+            text-align: center;
+            padding: 16px 8px;
+            border: 1px solid #e1e1e1;
+        }
+
+        .resultLabel {
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .resultNumber {
+            font-size: 27px;
+            font-weight: 700;
+            margin-top: 10px;
+        }
+
+        .successText {
+            color: #2e844a;
+        }
+
+        .errorText {
+            color: #ba0517;
+        }
+
+        .warningText {
+            color: #8c4b02;
+        }
+
+        .warningBox {
+            background: #fff7e6;
+            border: 1px solid #e5b85c;
+            padding: 16px;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .messageBox {
+            padding: 18px;
+            background: #f7f7f7;
+            border: 1px solid #dddbda;
+            margin-bottom: 20px;
+        }
+
+        .messageItem {
+            padding: 8px 0;
+            border-bottom: 1px solid #e5e5e5;
+            overflow-wrap: anywhere;
+        }
+
+        .buttonBar {
+            margin-top: 24px;
+        }
+
+        .buttonBar input {
+            margin-right: 10px;
+        }
+
+        .loadingText {
+            font-weight: bold;
+            color: #0176d3;
+            padding: 12px 0;
+        }
+
+    </style>
+
+    <apex:form id="theForm">
+
+        <apex:pageMessages id="pageMessages"/>
+
+        <apex:outputPanel id="mainContent"
+                          layout="block">
+
+            <div class="pageWrap">
+
+                <div class="pageTitle">
+                    Synchronize Expenses from QuickBooks
+                </div>
+
+                <!-- EQUIPMENT INFORMATION -->
+
+                <div class="summaryBox">
+
+                    <div class="equipmentTitle">
+
+                        Equipment:
+
+                        <apex:outputText value="{!equipmentRecord.Name}"/>
+
+                    </div>
+
+                    <table class="infoTable">
+
+                        <tr>
+
+                            <td>
+                                <span class="fieldLabel">
+                                    Equipment Type
+                                </span>
+
+                                <apex:outputField value="{!equipmentRecord.FreightTM__Type__c}"/>
+                            </td>
+
+                            <td>
+                                <span class="fieldLabel">
+                                    QuickBooks Class ID
+                                </span>
+
+                                <apex:outputField value="{!equipmentRecord.QB_Class_Id__c}"/>
+                            </td>
+
+                            <td>
+                                <span class="fieldLabel">
+                                    QuickBooks Class Name
+                                </span>
+
+                                <apex:outputField value="{!equipmentRecord.QB_Class_Name__c}"/>
+                            </td>
+
+                            <td>
+                                <span class="fieldLabel">
+                                    Expense Sync Enabled
+                                </span>
+
+                                <apex:outputPanel rendered="{!equipmentRecord.QB_Expense_Sync_Enabled__c}">
+
+                                    <span class="successText">
+                                        Enabled
+                                    </span>
+
+                                </apex:outputPanel>
+
+                                <apex:outputPanel rendered="{!NOT(equipmentRecord.QB_Expense_Sync_Enabled__c)}">
+
+                                    <span class="errorText">
+                                        Disabled
+                                    </span>
+
+                                </apex:outputPanel>
+
+                            </td>
+
+                        </tr>
+
+                    </table>
+
+                </div>
+
+                <!-- CONFIGURATION WARNING -->
+
+                <apex:outputPanel rendered="{!NOT(canSynchronize)}"
+                    layout="block">
+
+                    <div class="warningBox">
+
+                        <b>QuickBooks configuration required.</b>
+
+                        <br/>
+
+                        Please ensure that the Equipment is active,
+                        mapped to a valid QuickBooks Equipment Class,
+                        and enabled for Expense synchronization.
+
+                    </div>
+
+                </apex:outputPanel>
+
+                <!-- DATE RANGE -->
+
+                <div class="dateSection">
+
+                    <div class="sectionTitle">
+                        Synchronization Period
+                    </div>
+
+                    <table class="dateTable">
+
+                        <tr>
+
+                            <td>
+
+                                <apex:outputLabel value="From Date"
+                                    for="fromDate"
+                                    styleClass="fieldLabel"/>
+
+                                <apex:input id="fromDate"
+                                    type="date"
+                                    value="{!fromDate}"
+                                    styleClass="dateInput"/>
+
+                            </td>
+
+                            <td>
+
+                                <apex:outputLabel value="To Date"
+                                    for="toDate"
+                                    styleClass="fieldLabel"/>
+
+                                <apex:input id="toDate"
+                                    type="date"
+                                    value="{!toDate}"
+                                    styleClass="dateInput"/>
+
+                            </td>
+
+                        </tr>
+
+                    </table>
+
+                    <div class="information">
+
+                        Expenses will be retrieved from QuickBooks
+                        for the selected transaction date range.
+
+                        <br/>
+
+                        Only eligible expenses associated with this
+                        Equipment's QuickBooks Class will be imported.
+
+                        <br/>
+
+                        Existing synchronized expenses will be updated
+                        instead of creating duplicate records.
+
+                    </div>
+
+                </div>
+
+                <!-- SYNCHRONIZATION RESULTS -->
+
+                <apex:outputPanel rendered="{!syncPerformed}"
+                                  layout="block">
+
+                    <div class="resultsBox">
+
+                        <div class="sectionTitle">
+                            Synchronization Summary
+                        </div>
+
+                        <table class="resultsTable">
+
+                            <tr>
+
+                                <td>
+
+                                    <div class="resultLabel">
+                                        Purchases Scanned
+                                    </div>
+
+                                    <div class="resultNumber">
+                                        {!processed}
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    <div class="resultLabel">
+                                        Created
+                                    </div>
+
+                                    <div class="resultNumber successText">
+                                        {!created}
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    <div class="resultLabel">
+                                        Updated
+                                    </div>
+
+                                    <div class="resultNumber successText">
+                                        {!updated}
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    <div class="resultLabel">
+                                        Skipped
+                                    </div>
+
+                                    <div class="resultNumber warningText">
+                                        {!skipped}
+                                    </div>
+
+                                </td>
+
+                                <td>
+
+                                    <div class="resultLabel">
+                                        Failed
+                                    </div>
+
+                                    <div class="resultNumber errorText">
+                                        {!failed}
+                                    </div>
+
+                                </td>
+
+                            </tr>
+
+                        </table>
+
+                        <apex:outputPanel rendered="{!hasMore}"
+                                          layout="block">
+
+                            <div class="information">
+
+                                Additional QuickBooks transactions
+                                may be available.
+
+                                Click Synchronize Next Page
+                                to continue.
+
+                            </div>
+
+                        </apex:outputPanel>
+
+                    </div>
+
+                </apex:outputPanel>
+
+                <!-- SYNCHRONIZATION MESSAGES -->
+
+                <apex:outputPanel rendered="{!NOT(ISNULL(syncMessages))}"
+                    layout="block">
+
+                    <apex:outputPanel rendered="{!syncMessages.size > 0}">
+
+                        <div class="messageBox">
+
+                            <div class="sectionTitle">
+                                Synchronization Messages
+                            </div>
+
+                            <apex:repeat value="{!syncMessages}"
+                                         var="message">
+
+                                <div class="messageItem">
+
+                                    <apex:outputText value="{!message}"/>
+
+                                </div>
+
+                            </apex:repeat>
+
+                        </div>
+
+                    </apex:outputPanel>
+
+                </apex:outputPanel>
+
+                <!-- LOADING STATUS -->
+
+                <apex:actionStatus id="syncStatus">
+
+                    <apex:facet name="start">
+
+                        <div class="loadingText">
+                            Synchronizing expenses from QuickBooks...
+                        </div>
+
+                    </apex:facet>
+
+                </apex:actionStatus>
+
+                <!-- ACTION BUTTONS -->
+
+                <div class="buttonBar">
+
+                    <apex:commandButton value="Back"
+                        action="{!backToEquipment}"
+                        immediate="true"/>
+
+                    <apex:commandButton value="Synchronize Expenses"
+                        action="{!synchronizeExpenses}"
+                        rendered="{!canSynchronize}"
+                        status="syncStatus"
+                        rerender="mainContent,pageMessages"
+                        onclick="if (!confirm('Synchronize expenses from QuickBooks for the selected Equipment and date range?')) { return false; }"/>
+
+                    <apex:commandButton value="Synchronize Next Page"
+                        action="{!synchronizeNextPage}"
+                        rendered="{!AND(canSynchronize, hasMore)}"
+                        status="syncStatus"
+                        rerender="mainContent,pageMessages"/>
+
+                </div>
+
+            </div>
+
+        </apex:outputPanel>
+
+    </apex:form>
+
+</apex:page>

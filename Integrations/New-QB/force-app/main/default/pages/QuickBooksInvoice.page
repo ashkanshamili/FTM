@@ -1,0 +1,628 @@
+<apex:page standardController="FreightTM__Load__c"
+           extensions="QuickBooksInvoiceController"
+           lightningStylesheets="true"
+           sidebar="false"
+           showHeader="true">
+
+    <style>
+        .container {
+            padding: 20px 3%;
+            font-family: Arial, sans-serif;
+            color: #16325c;
+        }
+
+        .pageTitle {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #16325c;
+        }
+
+        .invoiceBox {
+            background-color: #efefef;
+            padding: 22px 18px;
+            margin-bottom: 38px;
+            min-height: 280px;
+        }
+
+        .invoiceHeaderTable {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .invoiceNumber {
+            font-size: 20px;
+            font-weight: bold;
+            vertical-align: top;
+        }
+
+        .balanceCell {
+            text-align: right;
+            vertical-align: top;
+            padding-right: 6%;
+        }
+
+        .balanceLabel {
+            font-size: 12px;
+            font-weight: normal;
+        }
+
+        .balanceAmount {
+            font-size: 25px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .customerSection {
+            margin-top: 42px;
+            margin-bottom: 25px;
+        }
+
+        .fieldLabel {
+            font-weight: bold;
+            font-size: 13px;
+            color: #16325c;
+        }
+
+        .fieldValue {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #16325c;
+        }
+
+        .detailsTable {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        .detailsTable td {
+            vertical-align: top;
+            padding-right: 30px;
+        }
+
+        .bottomDetails {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 25px;
+        }
+
+        .bottomDetails td {
+            vertical-align: top;
+        }
+
+        .products {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 0;
+        }
+
+        .products th {
+            text-align: left;
+            font-size: 13px;
+            font-weight: bold;
+            padding: 18px 16px;
+            border: 1px solid #e1e1e1;
+            background: #ffffff;
+            color: #16325c;
+        }
+
+        .products td {
+            font-size: 13px;
+            padding: 13px 16px;
+            border: 1px solid #e1e1e1;
+            color: #16325c;
+        }
+
+        .numberCol {
+            width: 4%;
+        }
+
+        .serviceCol {
+            width: 16%;
+        }
+
+        .descriptionCol {
+            width: 38%;
+        }
+
+        .qtyCol {
+            width: 8%;
+        }
+
+        .rateCol {
+            width: 10%;
+        }
+
+        .amountCol {
+            width: 15%;
+        }
+
+        .totalTable {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 5px;
+        }
+
+        .totalLabel {
+            text-align: right;
+            font-weight: bold;
+            font-size: 15px;
+            padding: 12px 15px;
+        }
+
+        .totalAmount {
+            font-weight: bold;
+            font-size: 15px;
+            padding: 12px 15px;
+        }
+
+        .buttonBar {
+            margin-top: 22px;
+        }
+        
+        .qbSyncBox {
+        margin-top: 24px;
+        padding: 22px 20px;
+        border: 1px solid #d8dde6;
+        background-color: #ffffff;
+        }
+        
+        .qbSyncTitle {
+        font-size: 16px;
+        font-weight: bold;
+        color: #16325c;
+        margin-bottom: 25px;
+        }
+        
+        .qbSyncTable {
+        width: 100%;
+        border-collapse: collapse;
+        }
+        
+        .qbSyncTable td {
+        width: 33.33%;
+        vertical-align: top;
+        padding-right: 25px;
+        }
+        
+        .qbSyncLabel {
+        display: block;
+        font-size: 14px;
+        font-weight: bold;
+        color: #16325c;
+        margin-bottom: 10px;
+        }
+        
+        .qbSyncValue {
+        font-size: 14px;
+        color: #16325c;
+        line-height: 1.5;
+        }
+        
+        .qbSyncSuccess {
+        color: #2e844a;
+        font-weight: bold;
+        }
+        
+        .qbSyncError {
+        color: #c23934;
+        font-weight: bold;
+        }
+        
+        .qbSyncPending {
+        color: #706e6b;
+        }
+        
+        .qbErrorMessage {
+        margin-top: 20px;
+        font-size: 13px;
+        color: #c23934;
+        line-height: 1.5;
+        overflow-wrap: break-word;
+        }
+        
+        .buttonBar {
+        margin-top: 24px;
+        text-align: right;
+        }
+        
+        .buttonBar input,
+        .buttonBar .btn {
+        margin-left: 10px;
+        }
+    </style>
+
+    <apex:form id="form">
+
+        <apex:pageMessages id="messages"/>
+
+        <div class="container">
+
+            <div class="pageTitle"> Update Invoice on QuickBooks </div>
+
+            <div class="invoiceBox">
+
+                <table class="invoiceHeaderTable">
+                    <tr>
+                        <td class="invoiceNumber">Invoice No: <apex:outputText value="{!loadRecord.Name}"/>
+                        </td>
+
+                        <td class="balanceCell">
+                            <div class="balanceLabel">INVOICE SUBTOTAL</div>
+                            <div class="balanceAmount"><apex:outputField value="{!loadRecord.FreightTM__Total__c}"/></div>
+                        </td>
+                    </tr>
+                </table>
+
+                <div class="customerSection">
+                    <span class="fieldLabel">Customer:</span>
+                    <br/>
+
+                    <span class="fieldValue"><apex:outputField value="{!loadRecord.FreightTM__Customer__c}"/></span>
+                </div>
+
+                <table class="detailsTable">
+                    <tr>
+
+                        <!-- BILLING ADDRESS - ACCOUNT PHYSICAL ADDRESS -->
+                        <td width="30%">
+                            
+                            <span class="fieldLabel">Billing Address:</span>
+                            <br/>
+                            
+                            <span class="fieldValue">
+                                
+                                <apex:outputText value="{!loadRecord.FreightTM__Customer__r.BillingStreet}"/>
+                                
+                                <br/>
+                                
+                                <apex:outputText value="{!loadRecord.FreightTM__Customer__r.BillingCity}"/>
+                                
+                                <apex:outputText value=", "
+                                                 rendered="{!AND(
+                                                           NOT(ISBLANK(loadRecord.FreightTM__Customer__r.BillingCity)),
+                                                           NOT(ISBLANK(loadRecord.FreightTM__Customer__r.BillingState))
+                                                           )}"/>
+                                
+                                <apex:outputText value="{!loadRecord.FreightTM__Customer__r.BillingState}"/>
+                                
+                                <apex:outputText value=" "
+                                                 rendered="{!AND(
+                                                           NOT(ISBLANK(loadRecord.FreightTM__Customer__r.BillingState)),
+                                                           NOT(ISBLANK(loadRecord.FreightTM__Customer__r.BillingPostalCode))
+                                                           )}"/>
+                                
+                                <apex:outputText value="{!loadRecord.FreightTM__Customer__r.BillingPostalCode}"/>
+                                
+                                <br/>
+                                
+                                <apex:outputText value="{!loadRecord.FreightTM__Customer__r.BillingCountry}"/>
+                                
+                            </span>
+                            
+                        </td>
+
+
+                        <!-- SHIPPING ADDRESS -->
+                        <td width="30%">
+                            <span class="fieldLabel">Shipping Address:</span>
+                            <br/>
+
+                            <span class="fieldValue">
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.Name}"/>
+                                <br/>
+
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__Street__c}"/>
+                                <br/>
+
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__City__c}"/>
+
+                                <apex:outputText value=", "
+                                                 rendered="{!AND(NOT(ISBLANK(loadRecord.FreightTM__DeliveryFacility__r.FreightTM__City__c)), NOT(ISBLANK(loadRecord.FreightTM__DeliveryFacility__r.FreightTM__State__c)))}"/>
+
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__State__c}"/>
+
+                                <apex:outputText value=" "
+                                                 rendered="{!AND(NOT(ISBLANK(loadRecord.FreightTM__DeliveryFacility__r.FreightTM__State__c)), NOT(ISBLANK(loadRecord.FreightTM__DeliveryFacility__r.FreightTM__Zip_Code__c)))}"/>
+
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__Zip_Code__c}"/>
+                                <br/>
+
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__Country__c}"/>
+                            </span>
+                        </td>
+
+
+                        <!-- INVOICE DATE -->
+                        <td width="20%">
+                            <span class="fieldLabel">Invoice Date:</span>
+                            <br/>
+
+                            <span class="fieldValue">
+                                <apex:outputText value="{0,date,MM/dd/yyyy}">
+                                    <apex:param value="{!invoiceDate}"/>
+                                </apex:outputText>
+                            </span>
+                        </td>
+
+
+                        <!-- TERMS -->
+                        <td width="20%">
+                            <span class="fieldLabel">Terms:</span>
+                            <br/>
+
+                            <span class="fieldValue">
+                                <apex:outputText value="{!loadRecord.FreightTM__Customer__r.Terms__c}"/>
+                            </span>
+                        </td>
+
+                    </tr>
+                </table>
+
+
+                <table class="bottomDetails">
+                    <tr>
+                        
+                        <!-- SHIP VIA -->
+                        <td width="33%">
+                            <span class="fieldLabel">SHIP VIA:</span><br/>
+                            <span class="fieldValue"><apex:outputText value="{!shipVia}"/></span>
+                        </td>
+                        
+                        <!-- SHIPPING DATE -->
+                        <td width="33%">
+                            <span class="fieldLabel">SHIP DATE:</span><br/>
+                            <span class="fieldValue">
+                                <apex:outputText value="{0,date,MM/dd/yyyy}"
+                                                 rendered="{!NOT(ISBLANK(loadRecord.FreightTM__Pickup_Date__c))}">
+                                    <apex:param value="{!loadRecord.FreightTM__Pickup_Date__c}"/>
+                                </apex:outputText>
+                            </span>
+                        </td>
+                        
+                        <!-- TRACKING NUMBER -->
+                        <td width="34%">
+                            <span class="fieldLabel">TRACKING NO.</span><br/>
+                            <span class="fieldValue"><apex:outputText value="{!loadRecord.Name}"/></span>
+                        </td>
+                        
+                    </tr>
+                </table>
+
+            </div>
+
+
+            <!-- LINE ITEMS -->
+            <table class="products">
+
+                <tr>
+                    <th class="numberCol">#</th>
+                    <th class="serviceCol">PRODUCT/SERVICE</th>
+                    <th class="descriptionCol">DESCRIPTION</th>
+                    <th class="qtyCol">QTY</th>
+                    <th class="rateCol">RATE</th>
+                    <th class="amountCol">AMOUNT</th>
+                    <th>TAX TREATMENT</th>
+                </tr>
+
+                <!-- ===================================================== -->
+                <!-- BASE FREIGHT CHARGE                                   -->
+                <!-- ===================================================== -->
+                
+                <apex:outputPanel layout="none" rendered="{!hasBaseRate}">
+                    <tr>
+                        <td>1</td>
+                        <td><apex:outputText value="All In"/></td>
+                        <td><apex:outputText value="{!baseFreightDescription}"/></td>
+                        <td>1.00</td>
+                        <td><apex:outputField value="{!loadRecord.FreightTM__Rate__c}"/></td>
+                        <td><apex:outputField value="{!loadRecord.FreightTM__Rate__c}"/></td>
+                        <td><apex:outputText value="Use QuickBooks Default"/></td>
+                        
+                    </tr>
+                    
+                </apex:outputPanel>
+                
+                <!-- ===================================================== -->
+                <!-- ADDITIONAL LOAD LINE ITEMS                            -->
+                <!-- ===================================================== -->
+                <apex:variable var="rowNumber" value="{!IF(hasBaseRate, 2, 1)}"/>
+
+                <apex:repeat var="line" value="{!loadRecord.FreightTM__Line_Items__r}">
+
+                    <tr>
+                        <td>
+                            <apex:outputText value="{!FLOOR(rowNumber)}"/>
+                            <apex:variable var="rowNumber" value="{!rowNumber + 1}"/>
+                        </td>
+
+                        <!-- No Salesforce Product -->
+                        <td><apex:outputText value="All In"/></td>
+
+                        <td>
+                            <apex:outputPanel >
+                                <apex:outputText value="{!line.FreightTM__Description__c}"/>
+                                <apex:outputText value=" - " rendered="{!NOT(ISBLANK(line.FreightTM__Description__c))}"/>
+                                <apex:outputText value="{!loadRecord.FreightTM__PickupFacility__r.FreightTM__City__c}"/>
+                                <apex:outputText value=", "/>
+                                <apex:outputText value="{!loadRecord.FreightTM__PickupFacility__r.FreightTM__State__c}"/>
+                                <apex:outputText value=" to "/>
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__City__c}"/>
+                                <apex:outputText value=", "/>
+                                <apex:outputText value="{!loadRecord.FreightTM__DeliveryFacility__r.FreightTM__State__c}"/>
+                            </apex:outputPanel>
+                        </td>
+
+                        <td><apex:outputField value="{!line.FreightTM__Number_of_Units__c}"/></td>
+                        <td><apex:outputField value="{!line.FreightTM__Unit_Price__c}"/></td>
+                        <td><apex:outputField value="{!line.FreightTM__Amount__c}"/></td>
+                        <td><apex:outputText value="{!IF(
+                                                    ISBLANK(line.QB_Tax_Treatment__c),
+                                                    'Use QuickBooks Default',
+                                                    line.QB_Tax_Treatment__c
+                                                    )}"/>
+                        </td>
+                    </tr>
+
+                </apex:repeat>
+            </table>
+
+            <!-- ===================================================== -->
+            <!-- INVOICE FINANCIAL SUMMARY                             -->
+            <!-- ===================================================== -->
+            <table class="totalTable">
+                
+                <tr>
+                    <td width="65%"></td>
+                    
+                    <td width="20%" class="totalLabel">
+                        Freight Rate
+                    </td>
+                    
+                    <td width="15%" class="totalAmount">
+                        <apex:outputField value="{!loadRecord.FreightTM__Rate__c}"/>
+                    </td>
+                </tr>
+                
+                <tr>
+                    <td></td>
+                    
+                    <td class="totalLabel">Additional Charges</td>
+                    
+                    <td class="totalAmount">
+                        <apex:outputText value="{0,number,$#,##0.00}">
+                            <apex:param value="{!additionalCharges}"/>
+                        </apex:outputText>
+                    </td>
+                </tr>
+                
+                <tr>
+                    <td></td>
+                    
+                    <td class="totalLabel"
+                        style="border-top:1px solid #d8dde6;">
+                        Subtotal
+                    </td>
+                    
+                    <td class="totalAmount"
+                        style="border-top:1px solid #d8dde6;">
+                        <apex:outputField value="{!loadRecord.FreightTM__Total__c}"/>
+                    </td>
+                </tr>
+                
+            </table>
+            
+            <div style="text-align:right;
+                        font-size:12px;
+                        color:#706e6b;
+                        margin-top:8px;">Applicable sales tax is calculated by QuickBooks.
+            </div>
+
+            <!-- ================================================QUICKBOOKS SYNCHRONIZATION DETAILS================================================ -->
+            <div class="qbSyncBox">
+                
+                <div class="qbSyncTitle">QuickBooks Synchronization Details</div>
+                
+                <table class="qbSyncTable">
+                    <tr>
+                        
+                        <!-- QUICKBOOKS INVOICE ID -->
+                        <td>
+                            <span class="qbSyncLabel">QuickBooks Invoice ID</span>
+                            
+                            <span class="qbSyncValue">
+                                
+                                <apex:outputText value="{!loadRecord.QB_Invoice_Id__c}"
+                                                 rendered="{!NOT(ISBLANK(loadRecord.QB_Invoice_Id__c))}"/>
+                                
+                                <apex:outputText value="Not synchronized"
+                                                 styleClass="qbSyncPending"
+                                                 rendered="{!ISBLANK(loadRecord.QB_Invoice_Id__c)}"/>
+                                
+                            </span>
+                            
+                        </td>
+                        
+                        
+                        <!-- SYNCHRONIZATION STATUS -->
+                        <td>
+                            <span class="qbSyncLabel">Synchronization Status</span>
+                            
+                            <span class="qbSyncValue">
+                                <apex:outputText value="{!loadRecord.QB_Sync_Status__c}"
+                                                 styleClass="{!IF(
+                                                             loadRecord.QB_Sync_Status__c = 'Success',
+                                                             'qbSyncSuccess',
+                                                             IF(
+                                                             loadRecord.QB_Sync_Status__c = 'Error',
+                                                             'qbSyncError',
+                                                             'qbSyncPending'
+                                                             )
+                                                             )}"
+                                                 rendered="{!NOT(ISBLANK(loadRecord.QB_Sync_Status__c))}"/>
+                                
+                                <apex:outputText value="Not synchronized"
+                                                 styleClass="qbSyncPending"
+                                                 rendered="{!ISBLANK(loadRecord.QB_Sync_Status__c)}"/>
+                                
+                            </span>
+                            
+                        </td>
+                        
+                        
+                        <!-- LAST SYNCHRONIZATION -->
+                        <td>
+                            
+                            <span class="qbSyncLabel">Last Synchronization</span>
+                            
+                            <span class="qbSyncValue">
+                                
+                                <apex:outputField value="{!loadRecord.QB_Last_Sync__c}"
+                                                  rendered="{!NOT(ISBLANK(loadRecord.QB_Last_Sync__c))}"/>
+                                
+                                <apex:outputText value="Not synchronized"
+                                                 styleClass="qbSyncPending"
+                                                 rendered="{!ISBLANK(loadRecord.QB_Last_Sync__c)}"/>
+                                
+                            </span>
+                            
+                        </td>
+                        
+                    </tr>
+                    
+                </table>
+                
+                
+                <!-- LAST QUICKBOOKS ERROR -->
+                <apex:outputPanel layout="block"
+                                  styleClass="qbErrorMessage"
+                                  rendered="{!NOT(ISBLANK(loadRecord.QB_Last_Error__c))}">
+                    
+                    <strong>Last Error: </strong>
+                    
+                    <apex:outputText value="{!loadRecord.QB_Last_Error__c}"/>
+                    
+                </apex:outputPanel>
+                
+            </div>
+            
+            
+            <!-- ================================================ACTION BUTTONS================================================ -->
+            <div class="buttonBar">
+                
+                <apex:commandButton value="{!actionLabel}"
+                                    action="{!syncInvoice}"
+                                    rerender="form"/>
+                
+                <apex:commandButton value="Back"
+                                    action="{!cancel}"
+                                    immediate="true"/>
+                
+            </div>
+
+            
+
+        </div>
+    </apex:form>
+</apex:page>

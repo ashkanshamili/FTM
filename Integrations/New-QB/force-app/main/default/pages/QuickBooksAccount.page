@@ -1,0 +1,292 @@
+<apex:page standardController="Account"
+           extensions="QuickBooksAccountController"
+           lightningStylesheets="true"
+           sidebar="false"
+           showHeader="true">
+
+    <style>
+
+        .pageWrap {
+            padding: 24px 40px;
+            font-family: Arial, sans-serif;
+            color: #16325c;
+        }
+
+        .pageTitle {
+            font-size: 20px;
+            font-weight: 700;
+            color: #16325c;
+            margin-bottom: 20px;
+        }
+
+        .summaryBox {
+            background: #efefef;
+            padding: 26px 18px 36px 18px;
+            border-radius: 2px;
+        }
+
+        .customerTitle {
+            font-size: 24px;
+            font-weight: 700;
+            color: #16325c;
+            margin-bottom: 42px;
+        }
+
+        .infoTable {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .infoTable td {
+            width: 33.33%;
+            vertical-align: top;
+            padding-right: 40px;
+            color: #16325c;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .label {
+            font-weight: 700;
+            font-size: 15px;
+            color: #16325c;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .buttonBar {
+            margin-top: 24px;
+        }
+
+        .buttonBar input,
+        .buttonBar .btn {
+            margin-right: 10px;
+        }
+
+        .statusBox {
+            margin-top: 24px;
+            padding: 20px;
+            border: 1px solid #dddbda;
+            background: #ffffff;
+        }
+
+        .statusTitle {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        .successText {
+            color: #2e844a;
+            font-weight: bold;
+        }
+
+        .errorText {
+            color: #ba0517;
+            font-weight: bold;
+        }
+
+        .errorMessage {
+            margin-top: 15px;
+            color: #ba0517;
+        }
+
+        .processing {
+            margin-top: 12px;
+            font-weight: bold;
+            color: #16325c;
+        }
+
+    </style>
+
+    <apex:form id="theForm">
+
+        <apex:pageMessages />
+
+        <div class="pageWrap">
+
+            <div class="pageTitle">
+                Create/Update Customer on QuickBooks
+            </div>
+
+            <div class="summaryBox">
+
+                <div class="customerTitle">
+                    Customer:
+                    <apex:outputField value="{!accountRecord.Name}" />
+                </div>
+
+                <table class="infoTable">
+
+                    <tr>
+
+                        <!-- ADDRESS -->
+                        <td>
+
+                            <span class="label">
+                                Billing Address:
+                            </span>
+
+                            <apex:outputText value="{!accountRecord.BillingStreet}" />
+
+                            <br/>
+
+                            <apex:outputText value="{!accountRecord.BillingCity}" />
+
+                            <apex:outputText value=", "
+                                rendered="{!AND(
+                                    NOT(ISBLANK(accountRecord.BillingCity)),
+                                    NOT(ISBLANK(accountRecord.BillingState))
+                                )}" />
+
+                            <apex:outputText value="{!accountRecord.BillingState}" />
+
+                            <apex:outputText value=" " />
+
+                            <apex:outputText value="{!accountRecord.BillingPostalCode}" />
+
+                            <br/>
+
+                            <apex:outputText value="{!accountRecord.BillingCountry}" />
+
+                        </td>
+
+                        <!-- EMAIL -->
+                        <td>
+
+                            <span class="label">
+                                Email:
+                            </span>
+
+                            <apex:outputText value="{!accountRecord.FreightTM__General_Email__c}" />
+
+                        </td>
+
+                        <!-- PHONE -->
+                        <td>
+
+                            <span class="label">
+                                Phone:
+                            </span>
+
+                            <apex:outputText value="{!customerPhone}" />
+
+                        </td>
+
+                    </tr>
+
+                </table>
+
+            </div>
+
+            <!-- QUICKBOOKS SYNCHRONIZATION DETAILS -->
+
+            <div class="statusBox">
+
+                <div class="statusTitle">
+                    QuickBooks Synchronization Details
+                </div>
+
+                <table class="infoTable">
+
+                    <tr>
+
+                        <td>
+
+                            <span class="label">
+                                QuickBooks Customer ID
+                            </span>
+
+                            <apex:outputText value="{!accountRecord.QB_Customer_Id__c}"
+                                rendered="{!NOT(ISBLANK(accountRecord.QB_Customer_Id__c))}" />
+
+                            <apex:outputText value="Not synchronized"
+                                rendered="{!ISBLANK(accountRecord.QB_Customer_Id__c)}" />
+
+                        </td>
+
+                        <td>
+
+                            <span class="label">
+                                Synchronization Status
+                            </span>
+
+                            <apex:outputText value="Success"
+                                styleClass="successText"
+                                rendered="{!accountRecord.QB_Sync_Status__c = 'Success'}" />
+
+                            <apex:outputText value="Error"
+                                styleClass="errorText"
+                                rendered="{!accountRecord.QB_Sync_Status__c = 'Error'}" />
+
+                            <apex:outputField value="{!accountRecord.QB_Sync_Status__c}"
+                                rendered="{!AND(
+                                    accountRecord.QB_Sync_Status__c != 'Success',
+                                    accountRecord.QB_Sync_Status__c != 'Error'
+                                )}" />
+
+                        </td>
+
+                        <td>
+
+                            <span class="label">
+                                Last Synchronization
+                            </span>
+
+                            <apex:outputField value="{!accountRecord.QB_Last_Sync__c}" />
+
+                        </td>
+
+                    </tr>
+
+                </table>
+
+                <apex:outputPanel rendered="{!NOT(ISBLANK(accountRecord.QB_Last_Error__c))}">
+
+                    <div class="errorMessage">
+
+                        <b>Last Error:</b>
+
+                        <apex:outputText value="{!accountRecord.QB_Last_Error__c}" />
+
+                    </div>
+
+                </apex:outputPanel>
+
+            </div>
+
+            <!-- ACTION BUTTONS -->
+
+            <div class="buttonBar">
+
+                <apex:actionStatus id="syncStatus">
+
+                    <apex:facet name="start">
+
+                        <apex:commandButton value="Synchronizing..."
+                            disabled="true" />
+
+                    </apex:facet>
+
+                    <apex:facet name="stop">
+
+                        <apex:commandButton value="{!actionLabel}"
+                            action="{!syncCustomer}"
+                            rerender="theForm"
+                            status="syncStatus" />
+
+                    </apex:facet>
+
+                </apex:actionStatus>
+
+                <apex:commandButton value="Back"
+                    action="{!cancel}"
+                    immediate="true" />
+
+            </div>
+
+        </div>
+
+    </apex:form>
+
+</apex:page>
